@@ -1183,12 +1183,24 @@
         const oldActiveItem = stationListUL.querySelector("li.active");
         if (oldActiveItem) oldActiveItem.classList.remove("active");
         li.classList.add("active");
+        rememberStation(station);
         const stationToPlay = JSON.parse(JSON.stringify(station));
         if (stationToPlay.proxied) {
             stationToPlay.url = `https://hub-radio.pages.dev/?url=${encodeURIComponent(stationToPlay.url)}`;
         }
         if (stationToPlay.type === 'video') playVideoStream(stationToPlay); else playAudioStream(stationToPlay);
     };
+
+    // Remember the last station played (one per list). If the person presses the player's own play button before choosing anything, start that station and select it
+    const readLastStations = () => { try { return JSON.parse(localStorage.getItem('lastStations')) || {}; } catch (e) { return {}; } };
+    const rememberStation = station => { try { const m = readLastStations(); m[activeListId] = station.url; localStorage.setItem('lastStations', JSON.stringify(m)); } catch (e) {} };
+    audioBox.addEventListener('click', e => {
+        if (!e.target.closest('[data-plyr="play"]') || stationListUL.querySelector('li.active')) return;
+        const i = stations.findIndex(s => s.url === readLastStations()[activeListId]), li = stationListUL.children[i];
+        if (i < 0 || !li) return;
+        e.preventDefault(); e.stopPropagation();
+        playStation(li, stations[i]); li.scrollIntoView({ block: 'nearest' });
+    }, true);
     
     function setupDraggablePopup() { let isDragging = false, startY, currentTranslateY = 0; const dragStart = (e) => { if (e.target.closest('.plyr__controls')) return; isDragging = true; startY = e.pageY || e.touches[0].pageY; videoPopupContent.classList.add('dragging'); }; const dragMove = (e) => { if (!isDragging) return; e.preventDefault(); const currentY = e.pageY || e.touches[0].pageY; const newTranslateY = currentTranslateY + (currentY - startY); videoPopupContent.style.transform = `translateY(${newTranslateY}px)`; }; const dragEnd = (e) => { if (!isDragging) return; isDragging = false; videoPopupContent.classList.remove('dragging'); const endY = e.pageY || (e.changedTouches ? e.changedTouches[0].pageY : startY); currentTranslateY += (endY - startY); }; videoPopupContent.addEventListener('mousedown', dragStart); document.addEventListener('mousemove', dragMove); document.addEventListener('mouseup', dragEnd); videoPopupContent.addEventListener('touchstart', dragStart, { passive: false }); document.addEventListener('touchmove', dragMove, { passive: false }); document.addEventListener('touchend', dragEnd); videoPopup.addEventListener('click', e => { if (e.target === videoPopup) { stopVideoPlayer(); const activeItem = stationListUL.querySelector('li.active'); if (activeItem) activeItem.classList.remove('active'); } }); }
     const applyFontSizes = () => { const titleSize = localStorage.getItem('customTitleFontSize'); const stationSize = localStorage.getItem('customStationFontSize'); document.documentElement.style.setProperty('--main-title-font-size', titleSize ? `${titleSize}rem` : ''); document.documentElement.style.setProperty('--station-name-font-size', stationSize ? `${stationSize}rem` : ''); };
@@ -1247,7 +1259,7 @@
     const closeSettingsModal = () => settingsModal.classList.add('hidden');
     const openResetConfirm = () => { closeSettingsModal(); resetConfirmModal.classList.remove('hidden'); };
     const closeResetConfirm = () => resetConfirmModal.classList.add('hidden');
-    const resetList = () => { const keysToRemove = ['savedStations', 'stationColumns', 'customTitle', 'customImageUrl', 'customImageWidth', 'customImageHeight', 'customTitleFontSize', 'customStationFontSize', 'customStationWidth', 'customStationHeight', 'radioLists', 'activeListId']; keysToRemove.forEach(key => localStorage.removeItem(key)); location.reload(); };
+    const resetList = () => { const keysToRemove = ['savedStations', 'stationColumns', 'customTitle', 'customImageUrl', 'customImageWidth', 'customImageHeight', 'customTitleFontSize', 'customStationFontSize', 'customStationWidth', 'customStationHeight', 'radioLists', 'activeListId', 'lastStations']; keysToRemove.forEach(key => localStorage.removeItem(key)); location.reload(); };
     const updateThemeButtonText = () => { const key = body.classList.contains('dark-mode') ? 'themeToggleLight' : 'themeToggleDark'; themeToggleBtn.textContent = translations[key][currentLang]; };
     const updateLangButtonText = () => { langToggleBtn.textContent = currentLang === 'en' ? translations.langToggle.en : translations.langToggle.ar; };
     const enableDarkMode = () => { body.classList.add('dark-mode'); localStorage.setItem('theme', 'dark'); updateThemeButtonText(); };

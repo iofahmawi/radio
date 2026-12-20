@@ -1241,7 +1241,7 @@
     const openPersonalizationModal = () => { document.getElementById('stationColumnsSelect').value = localStorage.getItem('stationColumns') === '3' ? '3' : '4'; updateLogoPlaceholders(); customTitleInput.value = localStorage.getItem('customTitle') ?? ''; customImageUrlInput.value = localStorage.getItem('customImageUrl') ?? ''; customImageWidthInput.value = localStorage.getItem('customImageWidth') ?? ''; customImageHeightInput.value = localStorage.getItem('customImageHeight') ?? ''; customTitleFontSizeInput.value = localStorage.getItem('customTitleFontSize') ?? ''; customStationFontSizeInput.value = localStorage.getItem('customStationFontSize') ?? ''; customStationWidthInput.value = localStorage.getItem('customStationWidth') ?? ''; customStationHeightInput.value = localStorage.getItem('customStationHeight') ?? ''; settingsModal.classList.add('hidden'); personalizationModal.classList.remove('hidden'); };
     const getStationName = (station) => { if (typeof station.name === 'object' && station.name !== null) { return station.name[currentLang] || station.name['en']; } return station.name; };
     const updateLogoPlaceholders = (cols) => { const n = (cols ?? localStorage.getItem('stationColumns')) === '3' ? 70 : 65; [['customStationWidthInput', 'stationLogoWidthPlaceholder'], ['customStationHeightInput', 'stationLogoHeightPlaceholder']].forEach(([id, key]) => { const el = document.getElementById(id); if (el && translations[key]) el.placeholder = translations[key][currentLang].replace('70', n); }); };
-    const setLanguage = (lang) => { currentLang = lang; localStorage.setItem('language', lang); document.documentElement.lang = lang; body.classList.toggle('lang-ar', lang === 'ar'); document.querySelectorAll('[data-lang-key]').forEach(el => { const key = el.getAttribute('data-lang-key'); if (translations[key] && translations[key][lang]) { el.textContent = translations[key][lang]; } }); document.querySelectorAll('[data-lang-placeholder-key]').forEach(el => { const key = el.getAttribute('data-lang-placeholder-key'); if (translations[key] && translations[key][lang]) { el.placeholder = translations[key][lang]; } }); const savedTitle = localStorage.getItem('customTitle'); if (!savedTitle) { mainTitle.textContent = translations.pageTitle[lang]; } renderStationList(); updateThemeButtonText(); updateLangButtonText(); updateLogoPlaceholders(); };
+    const setLanguage = (lang) => { currentLang = lang; localStorage.setItem('language', lang); document.documentElement.lang = lang; body.classList.toggle('lang-ar', lang === 'ar'); document.querySelectorAll('[data-lang-key]').forEach(el => { const key = el.getAttribute('data-lang-key'); if (translations[key] && translations[key][lang]) { el.textContent = translations[key][lang]; } }); document.querySelectorAll('[data-lang-placeholder-key]').forEach(el => { const key = el.getAttribute('data-lang-placeholder-key'); if (translations[key] && translations[key][lang]) { el.placeholder = translations[key][lang]; } }); const savedTitle = localStorage.getItem('customTitle'); if (!lists.length) { applyEmptyHeader(); } else if (!savedTitle) { mainTitle.textContent = translations.pageTitle[lang]; } renderStationList(); updateThemeButtonText(); updateLangButtonText(); updateLogoPlaceholders(); };
     const renderStationList = () => { const currentlyPlayingUrl = stationListUL.querySelector('li.active')?.dataset.url; stationListUL.innerHTML = ''; stations.forEach((station, index) => { const li = document.createElement("li"); li.dataset.index = index; if (station.url === currentlyPlayingUrl) { li.classList.add('active'); } li.dataset.url = station.url; const stationName = getStationName(station); li.innerHTML = `<img src="${station.logoUrl || DEFAULT_LOGO}" class="station-logo" onerror="this.onerror=null;this.src='${DEFAULT_LOGO}';"><span class="station-name-text">${stationName}</span>`; li.addEventListener("click", () => playStation(li, station)); stationListUL.appendChild(li); }); };
     const renderEditList = () => { const list = document.getElementById('editStationList'); list.innerHTML = ''; stations.forEach((station, index) => { const li = document.createElement('li'); li.innerHTML = `<img src="${station.logoUrl || DEFAULT_LOGO}" class="station-logo" onerror="this.onerror=null;this.src='${DEFAULT_LOGO}';"><span class="station-name-text">${getStationName(station)}</span>`; li.addEventListener('click', () => openEditModal(station, index)); list.appendChild(li); }); };
     const openEditModal = (station, index) => { const stationName = getStationName(station); currentEditingIndex = index; modalStationImage.src = station.logoUrl || DEFAULT_LOGO; modalStationName.textContent = stationName; editStationName.value = stationName; editStreamUrl.value = station.url; editLogoUrl.value = station.logoUrl; editStationDescription.value = station.description || ''; editMediaType.value = station.type || 'audio'; editUseProxy.checked = station.proxied === true; stationModal.classList.remove('hidden'); };
@@ -1315,21 +1315,34 @@
         document.getElementById('listConfirmModal').classList.remove('hidden');
     });
     const closeListConfirm = ok => { document.getElementById('listConfirmModal').classList.add('hidden'); if (listConfirmResolve) { const r = listConfirmResolve; listConfirmResolve = null; r(ok); } };
-    let lists = [], activeListId = null;
+    let lists = [], activeListId = null, listsReady = false;
+    const emptyTitle = () => currentLang === 'ar' ? 'راديو' : 'Radio';
     const newListId = () => 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const emptyCustom = () => Object.fromEntries(Object.keys(LIST_CUSTOM_KEYS).map(f => [f, '']));
     const readCustomFromStorage = () => Object.fromEntries(Object.entries(LIST_CUSTOM_KEYS).map(([f, k]) => [f, localStorage.getItem(k) || '']));
     const writeCustomToStorage = c => Object.entries(LIST_CUSTOM_KEYS).forEach(([f, k]) => { c && c[f] ? localStorage.setItem(k, c[f]) : localStorage.removeItem(k); });
     const getActiveList = () => lists.find(l => l.id === activeListId);
-    const persistLists = () => { localStorage.setItem('radioLists', JSON.stringify(lists)); localStorage.setItem('activeListId', activeListId); };
-    const syncActiveList = () => { const l = getActiveList(); if (!l) return; l.stations = stations; l.custom = readCustomFromStorage(); persistLists(); };
+    const persistLists = () => { localStorage.setItem('radioLists', JSON.stringify(lists)); activeListId ? localStorage.setItem('activeListId', activeListId) : localStorage.removeItem('activeListId'); };
+    const syncActiveList = () => {
+        let l = getActiveList();
+        if (!l) {   // no lists left: the first station added or imported creates one, keeping the empty-state title and image
+            if (!listsReady || !stations.length) return;
+            l = cleanList({ id: newListId(), name: emptyTitle(), stations, custom: { ...emptyCustom(), title: emptyTitle(), imageUrl: DEFAULT_LOGO } });
+            lists.push(l); activeListId = l.id; writeCustomToStorage(l.custom);
+        }
+        l.stations = stations; l.custom = readCustomFromStorage(); persistLists();
+    };
     const cleanList = l => { const base = emptyCustom(), c = (l && l.custom) || {}; Object.keys(base).forEach(f => { base[f] = c[f] == null ? '' : String(c[f]); }); return { id: String((l && l.id) || newListId()), name: String((l && l.name) == null ? '' : l.name).trim(), stations: Array.isArray(l && l.stations) ? l.stations : [], custom: base }; };
     const initLists = () => {
-        try { lists = JSON.parse(localStorage.getItem('radioLists') || '[]'); } catch (e) { lists = []; }
-        if (!Array.isArray(lists) || !lists.length) {
+        const raw = localStorage.getItem('radioLists'); let firstRun = raw === null;
+        try { lists = JSON.parse(raw || '[]'); } catch (e) { lists = []; firstRun = true; }
+        if (!Array.isArray(lists)) { lists = []; firstRun = true; }
+        if (firstRun) {
             const c = readCustomFromStorage();
             lists = [cleanList({ id: newListId(), name: c.title, stations, custom: c })];
             activeListId = lists[0].id;
+        } else if (!lists.length) {   // every list was deleted on purpose: stay empty
+            activeListId = null; stations = []; writeCustomToStorage(null); localStorage.setItem('savedStations', '[]');
         } else {
             lists = lists.map(cleanList);
             lists.forEach(l => { if (!l.custom.title && l.name === translations.pageTitle.en) l.name = ''; });
@@ -1339,9 +1352,11 @@
             writeCustomToStorage(getActiveList().custom);
             localStorage.setItem('savedStations', JSON.stringify(stations));
         }
-        persistLists();
+        persistLists(); listsReady = true;
     };
-    const applyListUI = () => { const c = readCustomFromStorage(); applyCustomization(c.title, c.imageUrl, c.imageWidth, c.imageHeight); applyFontSizes(); applyStationLogoSize(); applyColumns(); renderStationList(); renderEditList(); };
+    const applyEmptyHeader = () => applyCustomization(emptyTitle(), DEFAULT_LOGO, '', '');
+    const applyEmptyState = () => { applyEmptyHeader(); applyFontSizes(); applyStationLogoSize(); applyColumns(); renderStationList(); renderEditList(); };
+    const applyListUI = () => { if (!lists.length) return applyEmptyState(); const c = readCustomFromStorage(); applyCustomization(c.title, c.imageUrl, c.imageWidth, c.imageHeight); applyFontSizes(); applyStationLogoSize(); applyColumns(); renderStationList(); renderEditList(); };
     const loadActiveList = () => {
         const l = getActiveList(); stations = l.stations; writeCustomToStorage(l.custom);
         localStorage.setItem('savedStations', JSON.stringify(stations)); persistLists();
@@ -1360,10 +1375,15 @@
         persistLists(); renderListsSheet();
     };
     const deleteList = async id => {
-        const l = lists.find(x => x.id === id); if (!l || lists.length < 2) return;
+        const l = lists.find(x => x.id === id); if (!l) return;
         if (!(await askListConfirm(lt('deleteConfirm').replace('{n}', listDisplayName(l)), lt('confirmDelete')))) return;
         syncActiveList(); lists = lists.filter(x => x.id !== id);
-        if (id === activeListId) { activeListId = lists[0].id; loadActiveList(); } else persistLists();
+        if (!lists.length) {
+            activeListId = null; stations = []; writeCustomToStorage(null); localStorage.setItem('savedStations', '[]'); persistLists();
+            try { stopVideoPlayer(); stopAudioPlayer(); } catch (e) { console.warn(e); }
+            stationListUL.querySelectorAll('li.active').forEach(li => li.classList.remove('active'));
+            applyEmptyState();
+        } else if (id === activeListId) { activeListId = lists[0].id; loadActiveList(); } else persistLists();
         renderListsSheet();
     };
     const SVG_ATTR = 'viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
@@ -1389,7 +1409,7 @@
             const ct = document.createElement('span'); ct.className = 'list-count'; ct.textContent = l.stations.length;
             const ck = document.createElement('span'); ck.className = 'list-check'; ck.innerHTML = ICON.check; ck.style.visibility = l.id === activeListId ? 'visible' : 'hidden';
             pick.append(nm, ct, ck); pick.addEventListener('click', () => switchList(l.id));
-            li.append(pick, listBtn(ICON.pen, lt('renameTitle'), () => { editingListId = l.id; renderListsSheet(); }), listBtn(ICON.trash, lt('deleteTitle'), () => deleteList(l.id), lists.length < 2));
+            li.append(pick, listBtn(ICON.pen, lt('renameTitle'), () => { editingListId = l.id; renderListsSheet(); }), listBtn(ICON.trash, lt('deleteTitle'), () => deleteList(l.id)));
             ul.appendChild(li);
         });
     };
@@ -1438,7 +1458,7 @@
         const savedImageHeight = localStorage.getItem('customImageHeight');
         
         // Always call applyCustomization. It now handles the default case internally.
-        applyCustomization(savedTitle, savedImageUrl, savedImageWidth, savedImageHeight);
+        if (lists.length) applyCustomization(savedTitle, savedImageUrl, savedImageWidth, savedImageHeight); else applyEmptyHeader();
 
         if (localStorage.getItem('theme') === 'dark') enableDarkMode(); else disableDarkMode();
         personalizeBtn.addEventListener('click', openPersonalizationModal);

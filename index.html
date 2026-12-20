@@ -372,8 +372,8 @@
     body.dark-mode #stationColumnsSelect#stationColumnsSelect{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23ddd' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 2l4 4 4-4'/%3E%3C/svg%3E")}
     #audioPlayerContainer .plyr__controls::after{content:var(--stream-info,"LIVE");order:-1;font-size:10px;font-weight:bold;color:var(--icon-color);background:rgba(128,128,128,.18);border-radius:99px;padding:3px 10px;white-space:nowrap}
     /* Tidy player row: play + stream info (LIVE until the quality is known) on the left, volume + gear on the right */
-    #audioPlayerContainer .plyr__controls{justify-content:flex-start !important;gap:8px;padding-inline:16px}
-    #audioPlayerContainer .plyr__controls button[data-plyr="mute"]{margin-left:auto}
+    #audioPlayerContainer .plyr__controls{justify-content:flex-start !important;gap:8px;padding-inline:12px}
+    #audioPlayerContainer .plyr__controls > .plyr__volume{margin-left:auto}
     #audioPlayerContainer .plyr__controls::before{content:none !important;display:none}
     /* The LIVE / stream-info badge is now the record button itself: tap it to start recording (shows REC + timer), tap again to stop */
     #audioPlayerContainer .plyr__controls::after{content:none !important;display:none}
@@ -393,6 +393,25 @@
     #dataUsage:active{background:var(--icon-hover-bg)}
     #dataUsage{transform:translateX(2px)}
     #video-popup #dataUsage{position:absolute;left:50%;top:calc(env(safe-area-inset-top,0px) + 14px);transform:translateX(-50%);margin:0;z-index:1;color:#fff;border-color:rgba(255,255,255,.45);background:rgba(0,0,0,.35)}
+    /* Station lists */
+    .main-title-group{cursor:pointer;-webkit-tap-highlight-color:transparent;min-width:0}
+    .lists-ul{list-style:none;margin:0 0 .9rem;padding:0;display:flex;flex-direction:column;gap:.45rem;max-height:46vh;overflow-y:auto}
+    .list-row{display:flex;align-items:center;height:52px;flex:none;border-radius:14px;background:var(--page-bg-color);overflow:hidden}
+    .list-row.active{background:rgba(59,130,246,.13)}
+    .list-pick{flex:1;min-width:0;height:100%;display:flex;align-items:center;gap:.6rem;padding:0 1rem;border:0;background:none;color:var(--text-color);font:inherit;font-weight:600;text-align:start;cursor:pointer;-webkit-tap-highlight-color:transparent}
+    .list-pick .list-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .list-pick .list-count{font-size:.8rem;font-weight:400;color:var(--secondary-text-color)}
+    .list-pick .list-check{color:var(--button-primary-bg);display:grid;place-items:center}
+    .list-act{width:44px;height:100%;flex:none;display:grid;place-items:center;border:0;background:none;color:var(--icon-color);cursor:pointer;-webkit-tap-highlight-color:transparent}
+    .list-act:active{background:var(--icon-hover-bg)}
+    .list-row.editing{background:var(--page-bg-color);box-shadow:inset 0 0 0 1.5px var(--button-primary-bg)}
+    .list-edit{flex:1;min-width:0;height:100%;padding:0 1rem;border:0;outline:0;background:none;color:var(--text-color);font:inherit;font-weight:600}
+    .list-act.off{opacity:.3;pointer-events:none}
+    #listConfirmText{text-align:center;margin:.6rem 0 1.3rem;font-size:1.05rem}
+    #listConfirmOk{min-width:140px}
+    #addListForm{display:flex;gap:.5rem;align-items:center;margin:0}
+    #addListForm input{flex:1;min-width:0;width:auto;height:52px;padding:0 1rem;border:0;background:var(--page-bg-color);color:var(--text-color);border-radius:14px;box-sizing:border-box;font:inherit}
+    #addListForm button{height:52px;padding:0 1.3rem;border:0;border-radius:14px;font:inherit;font-weight:700;background:var(--button-primary-bg);color:var(--button-primary-text);cursor:pointer;white-space:nowrap}
     #audioPlayerContainer #recordBtn,#audioPlayerContainer #recordBtn:hover,#audioPlayerContainer #recordBtn:focus,#audioPlayerContainer #recordBtn:focus-visible,#audioPlayerContainer #recordBtn.rec,#audioPlayerContainer #recordBtn.rec:hover{background:var(--live) !important;color:#fff !important;outline:none;box-shadow:none}
   </style>
 </head>
@@ -572,6 +591,21 @@
         </form>
       </div>
   </div>
+  <div id="listsModal" class="modal-overlay modal-overlay-small hidden">
+      <div class="modal-content">
+        <button id="closeListsBtn" class="modal-close-btn"><i class="ph ph-x"></i></button>
+        <h3 class="modal-title" id="listsTitle"></h3>
+        <ul id="listsUL" class="lists-ul"></ul>
+        <form id="addListForm" autocomplete="off"><input type="text" id="newListName" maxlength="40"><button type="submit" id="addListBtn"></button></form>
+      </div>
+  </div>
+  <div id="listConfirmModal" class="modal-overlay modal-overlay-small hidden">
+      <div class="modal-content">
+        <button id="listConfirmClose" class="modal-close-btn"><i class="ph ph-x"></i></button>
+        <p class="confirm-text" id="listConfirmText"></p>
+        <div class="modal-actions"><button type="button" id="listConfirmOk" class="btn-danger-confirm"></button></div>
+      </div>
+  </div>
   <div id="importOptionsModal" class="modal-overlay modal-overlay-small hidden">
       <div class="modal-content">
         <button id="closeImportOptionsBtn" class="modal-close-btn"><i class="ph ph-x"></i></button>
@@ -656,7 +690,7 @@
       <div class="modal-content">
           <button id="cancelResetBtn" class="modal-close-btn"><i class="ph ph-x"></i></button>
           <h3 class="modal-title" data-lang-key="resetModalTitle">Confirm Reset</h3>
-          <p class="confirm-text" data-lang-key="resetConfirmText">This will delete all stations you added or edited, clear all personalization (title, image, and font sizes), and restore the original list. This action cannot be undone.</p>
+          <p class="confirm-text" data-lang-key="resetConfirmText">This will delete all stations you added or edited, clear all personalization (title, image, and font sizes), and restore the original list. All other lists will be deleted too. This action cannot be undone.</p>
           <div class="modal-actions">
               <button id="confirmResetBtn" class="btn-danger-confirm" data-lang-key="confirmBtn">Confirm</button>
           </div>
@@ -774,7 +808,7 @@
         deleteModalTitle: { en: 'Confirm Deletion', ar: 'تأكيد الحذف' },
         confirmBtn: { en: 'Confirm', ar: 'تأكيد' },
         resetModalTitle: { en: 'Confirm Reset', ar: 'تأكيد إعادة التعيين' },
-        resetConfirmText: { en: 'This will delete all stations you added or edited, clear all personalization (title, image, and font sizes), and restore the original list. This action cannot be undone.', ar: 'سيتم حذف جميع المحطات التي أضفتها أو عدّلتها، ومسح كل التخصيصات (العنوان والصورة وأحجام الخطوط)، ثم استعادة القائمة الأصلية. لا يمكن التراجع عن هذا الإجراء.' },
+        resetConfirmText: { en: 'This will delete all stations you added or edited, clear all personalization (title, image, and font sizes), and restore the original list. All other lists will be deleted too. This action cannot be undone.', ar: 'سيتم حذف جميع المحطات التي أضفتها أو عدّلتها، ومسح كل التخصيصات (العنوان والصورة وأحجام الخطوط)، ثم استعادة القائمة الأصلية. سيتم حذف كل القوائم الأخرى أيضاً. لا يمكن التراجع عن هذا الإجراء.' },
         alertRequired: { en: 'Station Name and Stream URL are required.', ar: 'اسم المحطة ورابط البث مطلوبان.' },
         alertUrlRequired: { en: 'URL is required.', ar: 'الرابط مطلوب.' },
         alertFetchError: { en: 'Failed to fetch from URL.', ar: 'فشل جلب البيانات من الرابط.' },
@@ -847,6 +881,12 @@
     usageEl.addEventListener('contextmenu', e => e.preventDefault());
     usageEl.addEventListener('click', () => { usageEl.blur(); if (usageLong) { usageLong = false; return; } usageEl.hidden = true; });
     usageEl.hidden = true; settingsBtn.parentNode.insertBefore(usageEl, settingsBtn); showUsage();
+    setInterval(() => {
+        const m = audioPlayer.media, now = Date.now(), secs = (now - usedAt) / 1000; usedAt = now;
+        if (!m || m.paused || m.currentTime === usedPos) return;
+        usedPos = m.currentTime;
+        if (!hlsAudio) { usedBytes += (usedKbps || 128) * 125 * secs; showUsage(); }   // 128 kbps assumed until the real bitrate is known
+    }, 1000);
     // Video that is not HLS: use the browser's decoded byte count when it has one (Chrome), else assume ~1.5 Mbps while playing
     setInterval(() => {
         const v = videoMedia;
@@ -854,12 +894,6 @@
         const decoded = (v.webkitVideoDecodedByteCount || 0) + (v.webkitAudioDecodedByteCount || 0);
         if (decoded) { usedBytes += Math.max(0, decoded - videoLastBytes); videoLastBytes = decoded; } else usedBytes += 1500 * 125;
         showUsage();
-    }, 1000);
-    setInterval(() => {
-        const m = audioPlayer.media, now = Date.now(), secs = (now - usedAt) / 1000; usedAt = now;
-        if (!m || m.paused || m.currentTime === usedPos) return;
-        usedPos = m.currentTime;
-        if (!hlsAudio) { usedBytes += (usedKbps || 128) * 125 * secs; showUsage(); }   // 128 kbps assumed until the real bitrate is known
     }, 1000);
     const setStreamInfo = text => { usedKbps = parseInt((/(\d+)K/.exec(text || '') || [])[1], 10) || 0; document.getElementById('audioPlayerContainer').style.setProperty('--stream-info', JSON.stringify(text || 'LIVE')); };
     const STD_BITRATES = [32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
@@ -1191,17 +1225,17 @@
     };
     
     const applyColumns = () => { document.body.classList.toggle('cols-4', localStorage.getItem('stationColumns') !== '3'); updateLogoPlaceholders(); };
-    const saveCustomization = (e) => { e.preventDefault(); localStorage.setItem('stationColumns', document.getElementById('stationColumnsSelect').value); applyColumns(); const newTitle = customTitleInput.value.trim(); const newImageUrl = customImageUrlInput.value.trim(); const newWidth = customImageWidthInput.value.trim(); const newHeight = customImageHeightInput.value.trim(); const newTitleSize = customTitleFontSizeInput.value.trim(); const newStationSize = customStationFontSizeInput.value.trim(); const newStationWidth = customStationWidthInput.value.trim(); const newStationHeight = customStationHeightInput.value.trim(); localStorage.setItem('customTitle', newTitle); localStorage.setItem('customImageUrl', newImageUrl); localStorage.setItem('customImageWidth', newWidth); localStorage.setItem('customImageHeight', newHeight); localStorage.setItem('customTitleFontSize', newTitleSize); localStorage.setItem('customStationFontSize', newStationSize); localStorage.setItem('customStationWidth', newStationWidth); localStorage.setItem('customStationHeight', newStationHeight); applyCustomization(newTitle, newImageUrl, newWidth, newHeight); applyFontSizes(); applyStationLogoSize(); personalizationModal.classList.add('hidden'); };
+    const saveCustomization = (e) => { e.preventDefault(); localStorage.setItem('stationColumns', document.getElementById('stationColumnsSelect').value); applyColumns(); const newTitle = customTitleInput.value.trim(); const newImageUrl = customImageUrlInput.value.trim(); const newWidth = customImageWidthInput.value.trim(); const newHeight = customImageHeightInput.value.trim(); const newTitleSize = customTitleFontSizeInput.value.trim(); const newStationSize = customStationFontSizeInput.value.trim(); const newStationWidth = customStationWidthInput.value.trim(); const newStationHeight = customStationHeightInput.value.trim(); localStorage.setItem('customTitle', newTitle); localStorage.setItem('customImageUrl', newImageUrl); localStorage.setItem('customImageWidth', newWidth); localStorage.setItem('customImageHeight', newHeight); localStorage.setItem('customTitleFontSize', newTitleSize); localStorage.setItem('customStationFontSize', newStationSize); localStorage.setItem('customStationWidth', newStationWidth); localStorage.setItem('customStationHeight', newStationHeight); applyCustomization(newTitle, newImageUrl, newWidth, newHeight); applyFontSizes(); applyStationLogoSize(); syncActiveList(); personalizationModal.classList.add('hidden'); };
     const openPersonalizationModal = () => { document.getElementById('stationColumnsSelect').value = localStorage.getItem('stationColumns') === '3' ? '3' : '4'; updateLogoPlaceholders(); customTitleInput.value = localStorage.getItem('customTitle') ?? ''; customImageUrlInput.value = localStorage.getItem('customImageUrl') ?? ''; customImageWidthInput.value = localStorage.getItem('customImageWidth') ?? ''; customImageHeightInput.value = localStorage.getItem('customImageHeight') ?? ''; customTitleFontSizeInput.value = localStorage.getItem('customTitleFontSize') ?? ''; customStationFontSizeInput.value = localStorage.getItem('customStationFontSize') ?? ''; customStationWidthInput.value = localStorage.getItem('customStationWidth') ?? ''; customStationHeightInput.value = localStorage.getItem('customStationHeight') ?? ''; settingsModal.classList.add('hidden'); personalizationModal.classList.remove('hidden'); };
     const getStationName = (station) => { if (typeof station.name === 'object' && station.name !== null) { return station.name[currentLang] || station.name['en']; } return station.name; };
     const updateLogoPlaceholders = (cols) => { const n = (cols ?? localStorage.getItem('stationColumns')) === '3' ? 70 : 65; [['customStationWidthInput', 'stationLogoWidthPlaceholder'], ['customStationHeightInput', 'stationLogoHeightPlaceholder']].forEach(([id, key]) => { const el = document.getElementById(id); if (el && translations[key]) el.placeholder = translations[key][currentLang].replace('70', n); }); };
     const setLanguage = (lang) => { currentLang = lang; localStorage.setItem('language', lang); document.documentElement.lang = lang; body.classList.toggle('lang-ar', lang === 'ar'); document.querySelectorAll('[data-lang-key]').forEach(el => { const key = el.getAttribute('data-lang-key'); if (translations[key] && translations[key][lang]) { el.textContent = translations[key][lang]; } }); document.querySelectorAll('[data-lang-placeholder-key]').forEach(el => { const key = el.getAttribute('data-lang-placeholder-key'); if (translations[key] && translations[key][lang]) { el.placeholder = translations[key][lang]; } }); const savedTitle = localStorage.getItem('customTitle'); if (!savedTitle) { mainTitle.textContent = translations.pageTitle[lang]; } renderStationList(); updateThemeButtonText(); updateLangButtonText(); updateLogoPlaceholders(); };
     const renderStationList = () => { const currentlyPlayingUrl = stationListUL.querySelector('li.active')?.dataset.url; stationListUL.innerHTML = ''; stations.forEach((station, index) => { const li = document.createElement("li"); li.dataset.index = index; if (station.url === currentlyPlayingUrl) { li.classList.add('active'); } li.dataset.url = station.url; const stationName = getStationName(station); li.innerHTML = `<img src="${station.logoUrl || DEFAULT_LOGO}" class="station-logo" onerror="this.onerror=null;this.src='${DEFAULT_LOGO}';"><span class="station-name-text">${stationName}</span>`; li.addEventListener("click", () => playStation(li, station)); stationListUL.appendChild(li); }); };
     const renderEditList = () => { const list = document.getElementById('editStationList'); list.innerHTML = ''; stations.forEach((station, index) => { const li = document.createElement('li'); li.innerHTML = `<img src="${station.logoUrl || DEFAULT_LOGO}" class="station-logo" onerror="this.onerror=null;this.src='${DEFAULT_LOGO}';"><span class="station-name-text">${getStationName(station)}</span>`; li.addEventListener('click', () => openEditModal(station, index)); list.appendChild(li); }); };
-    const openEditModal = (station, index) => { const stationName = getStationName(station); currentEditingIndex = index; modalStationImage.src = station.logoUrl || DEFAULT_LOGO; modalStationName.textContent = stationName; editStationName.value = stationName; editStreamUrl.value = station.url; editLogoUrl.value = station.logoUrl; editStationDescription.value = station.description || ''; editMediaType.value = station.type || 'audio'; editUseProxy.checked = station.proxied || /^http:\/\//i.test(station.url || '') || ((station.type || 'audio') !== 'video' && /\.m3u8/i.test(station.url || '')); stationModal.classList.remove('hidden'); };
+    const openEditModal = (station, index) => { const stationName = getStationName(station); currentEditingIndex = index; modalStationImage.src = station.logoUrl || DEFAULT_LOGO; modalStationName.textContent = stationName; editStationName.value = stationName; editStreamUrl.value = station.url; editLogoUrl.value = station.logoUrl; editStationDescription.value = station.description || ''; editMediaType.value = station.type || 'audio'; editUseProxy.checked = station.proxied === true; stationModal.classList.remove('hidden'); };
     const saveStationChanges = e => { e.preventDefault(); if (currentEditingIndex === null) return; const station = stations[currentEditingIndex]; const newName = editStationName.value.trim(); const newUrl = editStreamUrl.value.trim(); if (!newName || !newUrl) return alert(translations.alertRequired[currentLang]); if (typeof station.name === 'object' && station.name !== null) { station.name[currentLang] = newName; } else { station.name = newName; } station.url = newUrl; station.logoUrl = editLogoUrl.value.trim(); station.description = editStationDescription.value.trim(); station.type = editMediaType.value; station.proxied = editUseProxy.checked; saveAndRerender(); closeEditModal(); };
     const saveNewStation = e => { e.preventDefault(); const name = addStationNameInput.value.trim(), url = addStreamUrl.value.trim(); if (!name || !url) return alert(translations.alertRequired[currentLang]); stations.push({ name: { en: name, ar: name }, url, logoUrl: addLogoUrl.value.trim(), description: addStationDescription.value.trim(), type: addMediaType.value, proxied: addUseProxy.checked }); saveAndRerender(); closeAddModal(); };
-    const saveStations = () => localStorage.setItem('savedStations', JSON.stringify(stations));
+    const saveStations = () => { localStorage.setItem('savedStations', JSON.stringify(stations)); syncActiveList(); };
     const saveAndRerender = () => { saveStations(); renderStationList(); renderEditList(); };
     const openDeleteConfirm = (station, index) => { currentEditingIndex = index; const stationName = getStationName(station); deleteConfirmText.textContent = translations.deleteConfirmText[currentLang].replace('{stationName}', stationName); deleteConfirmModal.classList.remove('hidden'); };
     const closeEditModal = () => stationModal.classList.add('hidden');
@@ -1213,7 +1247,7 @@
     const closeSettingsModal = () => settingsModal.classList.add('hidden');
     const openResetConfirm = () => { closeSettingsModal(); resetConfirmModal.classList.remove('hidden'); };
     const closeResetConfirm = () => resetConfirmModal.classList.add('hidden');
-    const resetList = () => { const keysToRemove = ['savedStations', 'stationColumns', 'customTitle', 'customImageUrl', 'customImageWidth', 'customImageHeight', 'customTitleFontSize', 'customStationFontSize', 'customStationWidth', 'customStationHeight']; keysToRemove.forEach(key => localStorage.removeItem(key)); location.reload(); };
+    const resetList = () => { const keysToRemove = ['savedStations', 'stationColumns', 'customTitle', 'customImageUrl', 'customImageWidth', 'customImageHeight', 'customTitleFontSize', 'customStationFontSize', 'customStationWidth', 'customStationHeight', 'radioLists', 'activeListId']; keysToRemove.forEach(key => localStorage.removeItem(key)); location.reload(); };
     const updateThemeButtonText = () => { const key = body.classList.contains('dark-mode') ? 'themeToggleLight' : 'themeToggleDark'; themeToggleBtn.textContent = translations[key][currentLang]; };
     const updateLangButtonText = () => { langToggleBtn.textContent = currentLang === 'en' ? translations.langToggle.en : translations.langToggle.ar; };
     const enableDarkMode = () => { body.classList.add('dark-mode'); localStorage.setItem('theme', 'dark'); updateThemeButtonText(); };
@@ -1223,7 +1257,7 @@
     const setImportedMediaType = (type) => { importedStations.forEach(station => station.type = type); mediaTypeSelectModal.classList.add('hidden'); importConfirmModal.classList.remove('hidden'); };
     const processImportedContent = (content, fileName) => { try { if (fileName.endsWith('.json')) { const data = JSON.parse(content); const rawStations = Array.isArray(data) ? data : (data.stations || [data]); const findValue = (obj, keys, def = '') => { for (const key of keys) { if (obj[key] && typeof obj[key] === 'string') return obj[key].trim(); } return def; }; importedStations = rawStations.map(station => { let name; if (typeof station.name === 'object' && station.name !== null) { name = station.name; } else { const nameStr = findValue(station, ['name', 'title'], 'Unknown'); name = { en: nameStr, ar: nameStr }; } const url = findValue(station, ['url', 'stream_url', 'streamUrl', 'stream']); if (!url) return null; return { name: name, url: url, logoUrl: findValue(station, ['logoUrl', 'logo', 'image', 'thumb']), description: findValue(station, ['description', 'info']), type: station.type, proxied: station.proxied || false }; }).filter(Boolean); } else if (fileName.match(/\.m3u8?$/i)) { importedStations = parseM3U(content); } else { return alert(translations.alertUnsupported[currentLang]); } if (!Array.isArray(importedStations) || !importedStations.length) return alert(translations.alertInvalid[currentLang]); mediaTypeSelectModal.classList.remove('hidden'); } catch (err) { alert(translations.alertParseFail[currentLang]); console.error("Import Error:", err); } };
     const parseM3U = (c) => { const lines = c.split('\n'), p = []; for (let i = 0; i < lines.length; i++) { if (lines[i].startsWith('#EXTINF')) { const info = lines[i], url = lines[++i]?.trim(); if (!url) continue; const name = (info.match(/tvg-name="([^"]+)"/) || info.match(/,(.+)$/))?.[1].trim() || 'Unknown', logo = (info.match(/tvg-logo="([^"]+)"/))?.[1].trim() || ''; p.push({ name: { en: name, ar: name }, logoUrl: logo, url, description: '', proxied: /^http:\/\//i.test(url) || /\.m3u8$/i.test(url) }); } } return p; };
-    const handleFileImport = (e) => { const file = e.target.files[0]; if (!file) return; const importType = e.target.dataset.importType; closeSettingsModal(); const reader = new FileReader(); reader.onload = (ev) => { if (importType === 'profile') { try { const data = JSON.parse(ev.target.result); if (data.profile && Array.isArray(data.stations)) { localStorage.setItem('savedStations', JSON.stringify(data.stations)); const { title, imageUrl, imageWidth, imageHeight, titleFontSize, stationFontSize, stationWidth, stationHeight, theme, language } = data.profile; const setItemIfDefined = (key, value) => { value ? localStorage.setItem(key, value) : localStorage.removeItem(key); }; setItemIfDefined('customTitle', title); setItemIfDefined('customImageUrl', imageUrl); setItemIfDefined('customImageWidth', imageWidth); setItemIfDefined('customImageHeight', imageHeight); setItemIfDefined('customTitleFontSize', titleFontSize); setItemIfDefined('customStationFontSize', stationFontSize); setItemIfDefined('customStationWidth', stationWidth); setItemIfDefined('customStationHeight', stationHeight); setItemIfDefined('theme', theme); setItemIfDefined('language', language); location.reload(); return; } } catch (err) { /* Fall through */ } } processImportedContent(ev.target.result, file.name); }; reader.readAsText(file); fileInput.value = ''; };
+    const handleFileImport = (e) => { const file = e.target.files[0]; if (!file) return; const importType = e.target.dataset.importType; closeSettingsModal(); const reader = new FileReader(); reader.onload = (ev) => { if (importType === 'profile') { try { const data = JSON.parse(ev.target.result); if (data.profile && Array.isArray(data.stations)) { const { title, imageUrl, imageWidth, imageHeight, titleFontSize, stationFontSize, stationWidth, stationHeight, theme, language } = data.profile; const setItemIfDefined = (key, value) => { value ? localStorage.setItem(key, value) : localStorage.removeItem(key); }; importProfileLists(data, { title, imageUrl, imageWidth, imageHeight, titleFontSize, stationFontSize, stationWidth, stationHeight }).then(ok => { if (!ok) return; setItemIfDefined('theme', theme); setItemIfDefined('language', language); location.reload(); }); return; } } catch (err) { /* Fall through */ } } processImportedContent(ev.target.result, file.name); }; reader.readAsText(file); fileInput.value = ''; };
     const handleUrlImport = async (e) => { e.preventDefault(); const url = importUrlInput.value.trim(); if (!url) return alert(translations.alertUrlRequired[currentLang]); try { const response = await fetch(url); if (!response.ok) throw new Error('Network response not ok'); const content = await response.text(); closeImportUrlModal(); processImportedContent(content, url); } catch (error) { console.error("Fetch error:", error); alert(translations.alertFetchError[currentLang]); } };
     const mergeLists = () => { const urls = new Set(stations.map(s => s.url)); stations.push(...importedStations.filter(s => !urls.has(s.url))); saveAndRerender(); closeImportConfirmModal(); };
     const replaceList = () => { stations = importedStations; saveAndRerender(); closeImportConfirmModal(); };
@@ -1231,7 +1265,7 @@
     // Exported JSON always states the proxy choice explicitly (true / false, never missing)
     const withProxyFlag = list => list.map(st => ({ ...st, proxied: st.proxied === true }));
     const handleExportStationsAsJson = () => { const filename = `stations_list.json`; const content = JSON.stringify(withProxyFlag(stations), null, 2); downloadFile(content, filename, 'application/json'); closeExportOptionsModal(); };
-    const handleExportProfile = () => { const profileData = { profile: { title: localStorage.getItem('customTitle') || '', imageUrl: localStorage.getItem('customImageUrl') || '', imageWidth: localStorage.getItem('customImageWidth') || '', imageHeight: localStorage.getItem('customImageHeight') || '', titleFontSize: localStorage.getItem('customTitleFontSize') || '', stationFontSize: localStorage.getItem('customStationFontSize') || '', stationWidth: localStorage.getItem('customStationWidth') || '', stationHeight: localStorage.getItem('customStationHeight') || '', theme: localStorage.getItem('theme') || 'light', language: localStorage.getItem('language') || 'en' }, stations: withProxyFlag(stations) }; const content = JSON.stringify(profileData, null, 2); downloadFile(content, 'radio_profile.json', 'application/json'); closeExportOptionsModal(); };
+    const handleExportProfile = () => { syncActiveList(); const profileData = { profile: { ...Object.fromEntries(Object.keys(LIST_CUSTOM_KEYS).filter(f => f !== 'columns').map(f => [f === 'title' ? 'title' : f, (getActiveList() || { custom: {} }).custom[f] || ''])), theme: localStorage.getItem('theme') || 'light', language: localStorage.getItem('language') || 'en' }, stations: withProxyFlag(stations), lists: lists.map(l => ({ id: l.id, name: l.name, stations: withProxyFlag(l.stations), custom: l.custom })), activeListId }; const content = JSON.stringify(profileData, null, 2); downloadFile(content, 'radio_profile.json', 'application/json'); closeExportOptionsModal(); };
     const exportToPlaylist = (format) => { let content = '#EXTM3U\n'; stations.forEach(station => { const stationName = getStationName(station).replace(/"/g, "'"); content += `#EXTINF:-1 tvg-name="${stationName}" tvg-logo="${station.logoUrl || ''}",${stationName}\n`; content += `${station.url}\n`; }); const filename = `stations_list.${format}`; downloadFile(content, filename, 'audio/x-mpegurl'); closeExportOptionsModal(); };
     const downloadFile = (content, fileName, contentType) => { const a = document.createElement("a"), file = new Blob([content], { type: contentType }); a.href = URL.createObjectURL(file); a.download = fileName; a.click(); URL.revokeObjectURL(a.href); };
     const openImportOptionsModal = () => { settingsModal.classList.add('hidden'); importOptionsModal.classList.remove('hidden'); };
@@ -1241,10 +1275,135 @@
     const openImportUrlModal = () => { closeImportOptionsModal(); importUrlModal.classList.remove('hidden'); };
     const closeImportUrlModal = () => { importUrlForm.reset(); importUrlModal.classList.add('hidden'); };
 
+    // ===== Station lists: each list has its own stations and its own customization =====
+    const LIST_CUSTOM_KEYS = { title: 'customTitle', imageUrl: 'customImageUrl', imageWidth: 'customImageWidth', imageHeight: 'customImageHeight', titleFontSize: 'customTitleFontSize', stationFontSize: 'customStationFontSize', stationWidth: 'customStationWidth', stationHeight: 'customStationHeight', columns: 'stationColumns' };
+    const listText = {
+        listsTitle: { en: 'Lists', ar: 'القوائم' },
+        newListPlaceholder: { en: 'New list name', ar: 'اسم القائمة الجديدة' },
+        addList: { en: 'Add', ar: 'إضافة' },
+        renamePrompt: { en: 'New name for this list', ar: 'الاسم الجديد للقائمة' },
+        deleteConfirm: { en: 'Delete the list "{n}" and all its stations?', ar: 'حذف القائمة «{n}» وكل إذاعاتها؟' },
+        confirmDelete: { en: 'Delete', ar: 'حذف' },
+        confirmReplace: { en: 'Replace', ar: 'استبدال' },
+        cancelTitle: { en: 'Cancel', ar: 'إلغاء' },
+        saveTitle: { en: 'Save', ar: 'حفظ' },
+        importReplace: { en: 'This will replace all your current lists with the {n} lists in the file. Continue?', ar: 'سيتم استبدال كل قوائمك الحالية بالقوائم الموجودة في الملف ({n}). هل تريد المتابعة؟' },
+        importedList: { en: 'Imported list', ar: 'قائمة مستوردة' },
+        renameTitle: { en: 'Rename', ar: 'إعادة تسمية' },
+        deleteTitle: { en: 'Delete', ar: 'حذف' }
+    };
+    const lt = k => listText[k][currentLang];
+    const listDisplayName = l => l.name || translations.pageTitle[currentLang];
+    let listConfirmResolve = null;
+    const askListConfirm = (text, okLabel) => new Promise(res => {
+        if (listConfirmResolve) listConfirmResolve(false);
+        listConfirmResolve = res;
+        document.getElementById('listConfirmText').textContent = text;
+        document.getElementById('listConfirmOk').textContent = okLabel;
+        document.getElementById('listConfirmModal').classList.remove('hidden');
+    });
+    const closeListConfirm = ok => { document.getElementById('listConfirmModal').classList.add('hidden'); if (listConfirmResolve) { const r = listConfirmResolve; listConfirmResolve = null; r(ok); } };
+    let lists = [], activeListId = null;
+    const newListId = () => 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const emptyCustom = () => Object.fromEntries(Object.keys(LIST_CUSTOM_KEYS).map(f => [f, '']));
+    const readCustomFromStorage = () => Object.fromEntries(Object.entries(LIST_CUSTOM_KEYS).map(([f, k]) => [f, localStorage.getItem(k) || '']));
+    const writeCustomToStorage = c => Object.entries(LIST_CUSTOM_KEYS).forEach(([f, k]) => { c && c[f] ? localStorage.setItem(k, c[f]) : localStorage.removeItem(k); });
+    const getActiveList = () => lists.find(l => l.id === activeListId);
+    const persistLists = () => { localStorage.setItem('radioLists', JSON.stringify(lists)); localStorage.setItem('activeListId', activeListId); };
+    const syncActiveList = () => { const l = getActiveList(); if (!l) return; l.stations = stations; l.custom = readCustomFromStorage(); persistLists(); };
+    const cleanList = l => { const base = emptyCustom(), c = (l && l.custom) || {}; Object.keys(base).forEach(f => { base[f] = c[f] == null ? '' : String(c[f]); }); return { id: String((l && l.id) || newListId()), name: String((l && l.name) == null ? '' : l.name).trim(), stations: Array.isArray(l && l.stations) ? l.stations : [], custom: base }; };
+    const initLists = () => {
+        try { lists = JSON.parse(localStorage.getItem('radioLists') || '[]'); } catch (e) { lists = []; }
+        if (!Array.isArray(lists) || !lists.length) {
+            const c = readCustomFromStorage();
+            lists = [cleanList({ id: newListId(), name: c.title, stations, custom: c })];
+            activeListId = lists[0].id;
+        } else {
+            lists = lists.map(cleanList);
+            lists.forEach(l => { if (!l.custom.title && l.name === translations.pageTitle.en) l.name = ''; });
+            activeListId = localStorage.getItem('activeListId');
+            if (!getActiveList()) activeListId = lists[0].id;
+            stations = getActiveList().stations;
+            writeCustomToStorage(getActiveList().custom);
+            localStorage.setItem('savedStations', JSON.stringify(stations));
+        }
+        persistLists();
+    };
+    const applyListUI = () => { const c = readCustomFromStorage(); applyCustomization(c.title, c.imageUrl, c.imageWidth, c.imageHeight); applyFontSizes(); applyStationLogoSize(); applyColumns(); renderStationList(); renderEditList(); };
+    const loadActiveList = () => {
+        const l = getActiveList(); stations = l.stations; writeCustomToStorage(l.custom);
+        localStorage.setItem('savedStations', JSON.stringify(stations)); persistLists();
+        try { stopVideoPlayer(); stopAudioPlayer(); } catch (e) { console.warn(e); }
+        stationListUL.querySelectorAll('li.active').forEach(li => li.classList.remove('active'));
+        applyListUI();
+    };
+    const switchList = id => { if (id !== activeListId && lists.some(l => l.id === id)) { syncActiveList(); activeListId = id; loadActiveList(); } closeListsModal(); };
+    const addList = name => { syncActiveList(); const l = cleanList({ id: newListId(), name, stations: [], custom: { ...emptyCustom(), title: name } }); lists.push(l); activeListId = l.id; loadActiveList(); closeListsModal(); };
+    let editingListId = null;
+    const commitRename = (id, value) => {
+        const l = lists.find(x => x.id === id); editingListId = null; if (!l) return renderListsSheet();
+        const name = value.trim(), old = l.name; if (!name || name === listDisplayName(l)) return renderListsSheet();
+        syncActiveList(); l.name = name;
+        if (l.custom.title === old || (!l.custom.title && !old)) { l.custom.title = name; if (l.id === activeListId) { writeCustomToStorage(l.custom); applyListUI(); } }
+        persistLists(); renderListsSheet();
+    };
+    const deleteList = async id => {
+        const l = lists.find(x => x.id === id); if (!l || lists.length < 2) return;
+        if (!(await askListConfirm(lt('deleteConfirm').replace('{n}', listDisplayName(l)), lt('confirmDelete')))) return;
+        syncActiveList(); lists = lists.filter(x => x.id !== id);
+        if (id === activeListId) { activeListId = lists[0].id; loadActiveList(); } else persistLists();
+        renderListsSheet();
+    };
+    const SVG_ATTR = 'viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+    const ICON = { pen: `<svg ${SVG_ATTR}><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/></svg>`, trash: `<svg ${SVG_ATTR}><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>`, check: `<svg ${SVG_ATTR}><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`, x: `<svg ${SVG_ATTR}><path d="M6 6l12 12M18 6L6 18"/></svg>` };
+    const listBtn = (icon, title, fn, off) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'list-act' + (off ? ' off' : ''); b.title = title; b.innerHTML = icon; b.addEventListener('click', fn); return b; };
+    const renderListsSheet = () => {
+        document.getElementById('listsTitle').textContent = lt('listsTitle');
+        document.getElementById('addListBtn').textContent = lt('addList');
+        document.getElementById('newListName').placeholder = lt('newListPlaceholder');
+        const ul = document.getElementById('listsUL'); ul.innerHTML = '';
+        lists.forEach(l => {
+            const li = document.createElement('li');
+            if (l.id === editingListId) {
+                li.className = 'list-row editing';
+                const inp = document.createElement('input'); inp.type = 'text'; inp.className = 'list-edit'; inp.maxLength = 40; inp.value = listDisplayName(l);
+                inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); commitRename(l.id, inp.value); } else if (e.key === 'Escape') { editingListId = null; renderListsSheet(); } });
+                li.append(inp, listBtn(ICON.check, lt('saveTitle'), () => commitRename(l.id, inp.value)), listBtn(ICON.x, lt('cancelTitle'), () => { editingListId = null; renderListsSheet(); }));
+                ul.appendChild(li); setTimeout(() => { inp.focus(); inp.select(); }, 50); return;
+            }
+            li.className = 'list-row' + (l.id === activeListId ? ' active' : '');
+            const pick = document.createElement('button'); pick.type = 'button'; pick.className = 'list-pick';
+            const nm = document.createElement('span'); nm.className = 'list-name'; nm.textContent = listDisplayName(l);
+            const ct = document.createElement('span'); ct.className = 'list-count'; ct.textContent = l.stations.length;
+            const ck = document.createElement('span'); ck.className = 'list-check'; ck.innerHTML = ICON.check; ck.style.visibility = l.id === activeListId ? 'visible' : 'hidden';
+            pick.append(nm, ct, ck); pick.addEventListener('click', () => switchList(l.id));
+            li.append(pick, listBtn(ICON.pen, lt('renameTitle'), () => { editingListId = l.id; renderListsSheet(); }), listBtn(ICON.trash, lt('deleteTitle'), () => deleteList(l.id), lists.length < 2));
+            ul.appendChild(li);
+        });
+    };
+    const openListsModal = () => { syncActiveList(); editingListId = null; renderListsSheet(); document.getElementById('newListName').value = ''; document.getElementById('listsModal').classList.remove('hidden'); };
+    const closeListsModal = () => document.getElementById('listsModal').classList.add('hidden');
+    // Returns false when the user cancels. Full-backup files carry every list; older single-list files are added as one new list.
+    const importProfileLists = async (data, oldCustom) => {
+        if (Array.isArray(data.lists) && data.lists.length) {
+            if (!(await askListConfirm(lt('importReplace').replace('{n}', data.lists.length), lt('confirmReplace')))) return false;
+            const seen = new Set(); const imported = data.lists.map(cleanList).map(l => { while (seen.has(l.id)) l.id = newListId(); seen.add(l.id); return l; });
+            lists = imported; activeListId = seen.has(data.activeListId) ? data.activeListId : imported[0].id;
+        } else {
+            syncActiveList();
+            const c = { ...emptyCustom(), ...Object.fromEntries(Object.entries(oldCustom).map(([f, v]) => [f, v || ''])) };
+            const l = cleanList({ id: newListId(), name: c.title || lt('importedList'), stations: data.stations, custom: c });
+            lists.push(l); activeListId = l.id;
+        }
+        const a = getActiveList(); writeCustomToStorage(a.custom); localStorage.setItem('savedStations', JSON.stringify(a.stations)); persistLists();
+        return true;
+    };
+
     const initialize = async () => {
         const savedStationsJSON = localStorage.getItem('savedStations');
         if (savedStationsJSON) {
             stations = JSON.parse(savedStationsJSON);
+            
         } else {
             try {
                 const response = await fetch('https://iofahmawi.github.io/radio/stations_list.json');
@@ -1257,6 +1416,9 @@
             }
         }
         
+
+        initLists();
+
         // Simplified and Corrected Logic
         const savedTitle = localStorage.getItem('customTitle');
         const savedImageUrl = localStorage.getItem('customImageUrl');
@@ -1268,6 +1430,13 @@
 
         if (localStorage.getItem('theme') === 'dark') enableDarkMode(); else disableDarkMode();
         personalizeBtn.addEventListener('click', openPersonalizationModal);
+        document.querySelector('.main-title-group').addEventListener('click', openListsModal);
+        document.getElementById('closeListsBtn').addEventListener('click', closeListsModal);
+        document.getElementById('listsModal').addEventListener('click', e => e.target.id === 'listsModal' && closeListsModal());
+        document.getElementById('listConfirmOk').addEventListener('click', () => closeListConfirm(true));
+        document.getElementById('listConfirmClose').addEventListener('click', () => closeListConfirm(false));
+        document.getElementById('listConfirmModal').addEventListener('click', e => e.target.id === 'listConfirmModal' && closeListConfirm(false));
+        document.getElementById('addListForm').addEventListener('submit', e => { e.preventDefault(); const n = document.getElementById('newListName').value.trim(); if (n) addList(n); });
         closePersonalizationModalBtn.addEventListener('click', () => personalizationModal.classList.add('hidden'));
         personalizationModal.addEventListener('click', e => e.target === personalizationModal && personalizationModal.classList.add('hidden'));
         personalizationForm.addEventListener('submit', saveCustomization);
@@ -1283,6 +1452,10 @@
         importConfirmModal.addEventListener('click', e => e.target === importConfirmModal && closeImportConfirmModal());
         deleteConfirmModal.addEventListener('click', e => e.target === deleteConfirmModal && closeDeleteConfirm());
         resetConfirmModal.addEventListener('click', e => e.target === resetConfirmModal && closeResetConfirm());
+        importOptionsModal.addEventListener('click', e => e.target === importOptionsModal && closeImportOptionsModal());
+        exportOptionsModal.addEventListener('click', e => e.target === exportOptionsModal && closeExportOptionsModal());
+        importUrlModal.addEventListener('click', e => e.target === importUrlModal && closeImportUrlModal());
+        mediaTypeSelectModal.addEventListener('click', e => e.target === mediaTypeSelectModal && mediaTypeSelectModal.classList.add('hidden'));
         editStationForm.addEventListener('submit', saveStationChanges);
         deleteStationBtn.addEventListener('click', () => openDeleteConfirm(stations[currentEditingIndex], currentEditingIndex));
         settingsBtn.addEventListener('click', openSettingsModal);
@@ -1325,10 +1498,6 @@
         confirmDeleteBtn.addEventListener('click', deleteStation);
         confirmResetBtn.addEventListener('click', resetList);
         closeMediaTypeSelectBtn.addEventListener('click', () => mediaTypeSelectModal.classList.add('hidden'));
-        importOptionsModal.addEventListener('click', e => e.target === importOptionsModal && closeImportOptionsModal());
-        exportOptionsModal.addEventListener('click', e => e.target === exportOptionsModal && closeExportOptionsModal());
-        importUrlModal.addEventListener('click', e => e.target === importUrlModal && closeImportUrlModal());
-        mediaTypeSelectModal.addEventListener('click', e => e.target === mediaTypeSelectModal && mediaTypeSelectModal.classList.add('hidden'));
         setMediaTypeAudioBtn.addEventListener('click', () => setImportedMediaType('audio'));
         setMediaTypeVideoBtn.addEventListener('click', () => setImportedMediaType('video'));
         new Sortable(stationListUL, { animation: 150, ghostClass: 'sortable-ghost', delay: 250, delayOnTouchOnly: true, onEnd: function (evt) { const movedItem = stations.splice(evt.oldIndex, 1)[0]; stations.splice(evt.newIndex, 0, movedItem); saveStations(); }, });
@@ -1406,20 +1575,6 @@
         setTimeout(() => { sheet.style.translate = ''; }, 380);
       });
       sheet.addEventListener('touchcancel', reset);
-    });
-  </script>
-  <script>
-    // Tick the proxy box automatically for stations that are proxied anyway (http links and audio m3u8)
-    ['add', 'edit'].forEach(prefix => {
-      const url = document.getElementById(prefix + 'StreamUrl');
-      const type = document.getElementById(prefix + 'MediaType');
-      const box = document.getElementById(prefix + 'UseProxy');
-      if (!url || !type || !box) return;
-      const sync = () => {
-        if (/^http:\/\//i.test(url.value.trim()) || (type.value !== 'video' && /\.m3u8/i.test(url.value))) box.checked = true;
-      };
-      url.addEventListener('input', sync);
-      type.addEventListener('change', sync);
     });
   </script>
   <script>
